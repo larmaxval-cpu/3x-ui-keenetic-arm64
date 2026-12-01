@@ -3,7 +3,7 @@ set -eu
 
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 TOOLCHAIN=${TOOLCHAIN:?Set TOOLCHAIN to ARM64 musl toolchain directory}
-SOURCE_ARCHIVE=${SOURCE_ARCHIVE:?Set SOURCE_ARCHIVE to upstream 3x-ui v3.11.0 tar.gz}
+SOURCE_ARCHIVE=${SOURCE_ARCHIVE:?Set SOURCE_ARCHIVE to upstream 3x-ui v3.12.0 tar.gz}
 
 WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
@@ -37,9 +37,8 @@ docker run --rm \
     cp -a /input/internal /build/internal
 
     cd /build/frontend
-    npm ci --ignore-scripts
-    node scripts/build-openapi.mjs
-    node node_modules/vite/bin/vite.js build
+   npm ci
+   npm run build
 
     test -f /build/internal/web/dist/index.html
 
@@ -52,7 +51,7 @@ docker run --rm \
   -v "$TOOLCHAIN:/toolchain:ro" \
   -v "$ROOT/release:/out" \
   -w /src \
-  --entrypoint sh golang:1.27.3-bookworm -c '
+  --entrypoint sh golang:1.27.4-bookworm -c '
     set -eu
 
     export PATH=/toolchain/bin:$PATH

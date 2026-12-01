@@ -1,6 +1,6 @@
 --- a/internal/web/service/server.go
 +++ b/internal/web/service/server.go
-@@ -644,7 +644,11 @@
+@@ -741,7 +741,11 @@
  	}
  
  	// Disk stats
