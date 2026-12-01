@@ -84,7 +84,7 @@ rm -f /opt/bin/x-ui
 
 ## 🖼️ Скриншот
 
-![Работающая панель 3x-ui на Keenetic ARM64](images/dashboard.png)
+![3x-ui v3.12.0 на Keenetic ARM64](images/dashboard.png?v=3.12.0)
 
 ## 🛠️ Что исправлено
 
