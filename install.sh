@@ -4,8 +4,8 @@ set -eu
 PATH=/opt/sbin:/opt/bin:/usr/sbin:/usr/bin:/sbin:/bin
 export PATH
 BASE=https://github.com/larmaxval-cpu/3x-ui-keenetic-arm64
-VERSION=v3.11.0-keenetic.1
-EXPECTED=1876676d3b26a8869c527d2e99fc38475eb9ad1a75ff9bcd04b97601bd90a998
+VERSION=v3.12.0-keenetic.1
+EXPECTED=98ec1a03b43d0642a59cf3aadbd75480d2c9868fb7f5fe907b28d630d280b0fc
 DIR=/opt/etc/x-ui
 TMP=
 fail() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
@@ -31,8 +31,8 @@ ACTUAL=$(sha256sum "$TMP/xui" | awk '{print $1}')
 curl -fL --retry 2 -o "$TMP/x-ui.sh" "$BASE/raw/refs/heads/main/x-ui.sh" || fail 'x-ui.sh not published in repository'
 [ -s "$TMP/x-ui.sh" ] || fail 'Empty x-ui.sh'
 head -n 1 "$TMP/x-ui.sh" | grep -q '^#!/opt/bin/bash' || fail 'Unexpected management script'
-printf 'Downloading Xray v26.10.21...\n'
-curl -fL --retry 2 -o "$TMP/xray.zip" 'https://github.com/XTLS/Xray-core/releases/download/v26.10.21/Xray-linux-arm64-v8a.zip' || fail 'Xray download failed; check release asset name'
+printf 'Downloading Xray v26.11.9...\n'
+curl -fL --retry 2 -o "$TMP/xray.zip" 'https://github.com/XTLS/Xray-core/releases/download/v26.11.9/Xray-linux-arm64-v8a.zip' || fail 'Xray download failed; check release asset name'
 mkdir -p "$TMP/xray"
 unzip -q "$TMP/xray.zip" -d "$TMP/xray" || fail 'Cannot extract Xray'
 [ -s "$TMP/xray/xray" ] || fail 'Xray binary missing from archive'
