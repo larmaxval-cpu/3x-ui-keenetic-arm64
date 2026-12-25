@@ -21,8 +21,8 @@ color_bgreen='\033[1;32m'
 
 declare -A ICO_MAP=( [GOOD]="[ ✔ ]" [BAD]="[ ✘ ]" [WORK]="[ ⚙ ]" [INF]="[INF]" [ERR]="[ERR]" [WAR]="[⚠️]" )
 
-RECCOMMENDED_VERSION="2.8.5"
-CURRENT_VERSION_SCRIPT="1.0.0"
+RECCOMMENDED_VERSION="3.13.0"
+CURRENT_VERSION_SCRIPT="1.1.0-keenetic"
 CURRENT_VERSION_PANEL=""
 LAST_VERSION_PANEL=""
 LAST_VERSION_SCRIPT=""
@@ -92,7 +92,7 @@ export XUI_DB_FOLDER="$XUI_DB_FOLDER"
 export XUI_LOG_FOLDER="$XUI_LOG_FOLDER"
 export XUI_LOG_LEVEL="$XUI_LOG_LEVEL"
 export XUI_DEBUG="$XUI_DEBUG"
-export XUI_DISK_PATH="${XUI_DISK_PATH:-/}"
+export XUI_DISK_PATH="${XUI_DISK_PATH:-/opt}"
 
 strip_ansi() {
     sed -E $'s/\x1B\[[0-9;?]*[ -/]*[@-~]//g; s/\033\[[0-9;?]*[ -/]*[@-~]//g; s/\e\[[0-9;?]*[ -/]*[@-~]//g; s/\x1B//g; s/\033//g; s/\e//g'
@@ -100,7 +100,7 @@ strip_ansi() {
 
 logmsg() {
     local msg="$1"
-    local onlylog="$2"
+    local onlylog="${2:-}"
     local stack=""
     local i
     
@@ -126,6 +126,7 @@ logmsg() {
         DEBUG_TXT="$color_bgreen$stack$style_plain"
         echo -e "${style_blink}[DEBUG]${style_plain} ${style_reverse}${DEBUG_TXT}${style_plain}"
     fi
+    return 0
 }
 
 real_dir_shell(){
@@ -257,99 +258,32 @@ local patern=${6:-"get_menu_word"}
 	logmsg $schoice
 }
 
-update_panel(){
-    check_install
-    last_version_checked "$NAME_APP"
-    if [[ "v$CURRENT_VERSION_PANEL" == "$LAST_VERSION_PANEL" ]]; then
-        logmsg "${color_green}You are already using the latest version $NAME_APP: v${CURRENT_VERSION_PANEL}${style_plain}"
-    else
-        logmsg "${color_yellow}A new version $NAME_APP is available: ${LAST_VERSION_PANEL}, you are using: v${CURRENT_VERSION_PANEL}${style_plain}"
-        confirm_options "This function will forcefully reinstall the latest version $NAME_APP, and the data will not be lost. Do you want to continue"
-        if [ $? == 0 ]; then
-            logmsg "${color_bg_white}Beginning the update $NAME_APP..."
-            install $NAME_APP $LAST_VERSION_PANEL $1
-        fi
-    fi
+update_panel() {
+    update
 }
 
-update_script(){
-    check_install
-    last_version_checked "script"
-    if [[ "$CURRENT_VERSION_SCRIPT" == "$LAST_VERSION_SCRIPT" ]]; then
-        logmsg "${color_green}You are already using the latest version script: ${CURRENT_VERSION_SCRIPT}${style_plain}"
-    else
-        logmsg "${color_yellow}A new version script is available: ${LAST_VERSION_SCRIPT}, you are using: ${CURRENT_VERSION_SCRIPT}${style_plain}"
-        confirm_options "This function will forcefully reinstall the latest version script, and the data will not be lost. Do you want to continue"
-        if [ $? == 0 ]; then
-            logmsg "${color_bg_white}Beginning the update script..."
-            install script $LAST_VERSION_SCRIPT $1
-        fi
-    fi
+update_script() {
+    update
 }
             
-update_all(){
-    check_install
-    if [[ -z $1 ]]; then
-        update_script 1
-        if [[ -n $it_was_updated ]]; then
-            before_show_main_menu "$DIR_PROJECT_SHELL_SCRIPTS update_all 1 1"
-        fi
-    fi
-    update_panel 1
-    if [[ -n $it_was_updated ]]; then
-        before_show_main_menu $DIR_PROJECT_SHELL_SCRIPTS
-    fi
+update_all() {
+    update
 }
 
-update(){
-    check_install
-    menu_choice menu_update "$1" "Please choose an update you want to perform"
-    safe_call_function "$schoice"
-}
-
-last_version_checked(){
-    if [[ "$LAST_VERSION_SCRIPT" == "" && $1 == "script" ]]; then
-        LAST_VERSION_SCRIPT=$(curl -s https://gitlab.com/own-open-source/x-ui-keenetic/-/releases/permalink/latest | grep -m1 -Eo "releases/[^/]+\"" | awk 'BEGIN { FS="/" } {print $2}' | rev | cut -c2- | rev)
-        return 1
-    fi
-    if [[ "$LAST_VERSION_PANEL" == "" && $1 == "$NAME_APP" ]]; then
-        LAST_VERSION_PANEL=$(curl -4 -Ls "https://api.github.com/repos/MHSanaei/3x-ui/releases/latest" | grep '"tag_name":' | sed -E 's/.*"([^"]+)".*/\1/')
-        return 1
-    fi
+update() {
+    logmsg "${ICO_MAP[INF]} Use the dedicated Keenetic updater."
+    logmsg "https://github.com/larmaxval-cpu/3x-ui-keenetic-arm64/releases"
     return 0
 }
 
+last_version_checked() {
+    logmsg "${ICO_MAP[ERR]} Legacy downloads are disabled."
+    return 1
+}
+
 download_proc() {
-    check_architecture 1
-    local version_type=$2
-    local type="${1,,}"
-    local version_to_check
-    
-    if [[ $type == "script" ]]; then
-        version_to_check="${version_type}${LAST_VERSION_SCRIPT}"
-        url="https://gitlab.com/own-open-source/x-ui-keenetic/-/archive/${version_to_check}/x-ui-keenetic-${version_to_check}.tar.gz"
-    fi
-    if [[ $type == "${NAME_APP,,}" ]]; then
-        version_to_check="${version_type}${LAST_VERSION_PANEL}"
-        url="https://github.com/MHSanaei/3x-ui/releases/download/${version_to_check}/x-ui-linux-${ARCHITECTURE}.tar.gz"
-    fi
-    
-    wget --no-check-certificate -O $DIR_TMP/"$SHELL_SHORT_NAME"-"$type".tar.gz "${url}"
-    if [[ $? -ne 0 ]]; then
-        if [[ $version_to_check != v* && -z $version_type ]]; then
-            logmsg "${ICO_MAP[GOOD]} Try download again with ${color_magenta}v${style_plain}"
-            download_proc $type "v"
-            return $?
-        elif [[ $version_to_check == v* && -z $version_type ]]; then
-            logmsg "${ICO_MAP[GOOD]} Try download again without ${color_magenta}v${style_plain}"
-            download_proc $type ""
-            return $?
-        else 
-            return 1
-        fi
-    else
-        return 0
-    fi
+    logmsg "${ICO_MAP[ERR]} Legacy downloads are disabled."
+    return 1
 }
 
 clear_all_cache(){
@@ -367,149 +301,71 @@ clear_cache(){
 }
 
 install() {
-    if check_status 2>/dev/null; [[ $? -eq 2 ]]; then
-        check_os_release && install_base
-    fi
-    if [[ ! -d "$DIR_PROJECT/new" ]]; then
-        check_status
-        if [[ $? == 0 ]]; then
-            $SHELL_SHORT_NAME stop 1
-        fi
-        clear_cache && delete_config
-    fi
-    logmsg "${ICO_MAP[WORK]} ${color_green}Checking repository availability...${style_plain}"
-    cd $DIR_TMP || return
-    if [[ -z $2 ]]; then
-        last_version_checked $1
-    fi
-    if [[ $1 == "$NAME_APP" ]]; then
-        LAST_VERSION_PANEL=${LAST_VERSION_PANEL#v}
-        if [ $# == 0 ]; then
-            if [[ ! -n "$LAST_VERSION_PANEL" ]]; then
-                logmsg "${ICO_MAP[BAD]} ${color_red}Failed to fetch $SHELL_SHORT_NAME version, please try it later${style_plain}"
-                return
-            fi
-            logmsg "${ICO_MAP[GOOD]} Got $SHELL_SHORT_NAME latest version: ${color_magenta}${LAST_VERSION_PANEL}${style_plain}, beginning the installation..."
-            download_proc $1
-            if [[ $? -ne 0 ]]; then
-                logmsg "${ICO_MAP[BAD]} ${color_red}Downloading $SHELL_SHORT_NAME failed${style_plain}"
-                return
-            fi
-        else
-            LAST_VERSION_PANEL=$2
-            logmsg "${ICO_MAP[WORK]} Beginning the install ${color_magenta}$SHELL_SHORT_NAME $LAST_VERSION_PANEL${style_plain}"
-            download_proc $1
-            if [[ $? -ne 0 ]]; then
-                logmsg "${ICO_MAP[BAD]} ${color_red}download $SHELL_SHORT_NAME $LAST_VERSION_PANEL failed,please check the version exists: ${url}${style_plain}"
-                return
-            fi
-        fi
-        tar zxvf $SHELL_SHORT_NAME-"$1".tar.gz
-        mv $SHELL_SHORT_NAME/$SHELL_SHORT_NAME $SHELL_SHORT_NAME/$NAME_APP
-        if [[ $ARCHITECTURE == "armv5" || $ARCHITECTURE == "armv6" || $ARCHITECTURE == "armv7" ]]; then
-            mv bin/xray-linux-$ARCHITECTURE bin/xray-linux-arm
-        fi
-		rm -rf $DIR_TMP/$SHELL_SHORT_NAME/x-ui.service 2>/dev/null
-        chmod -R 755 $SHELL_SHORT_NAME/$NAME_APP
-        cp -rf $DIR_TMP/$SHELL_SHORT_NAME $DIR_MAIN
-        if [[ ! -f $DB ]]; then
-            config_after_install
-        else
-            migration
-        fi
-        logmsg "${ICO_MAP[GOOD]} ${color_green}$SHELL_SHORT_NAME $LAST_VERSION_PANEL${style_plain} installation finished..."
-        logmsg "You may access the Panel with following URL(s):${color_green}"
-        view_panel
-        check_all_ruls 1 2>/dev/null
-        rm -rf $SHELL_SHORT_NAME 2>/dev/null
-    elif [[ $1 == "script" ]]; then
-        if [ $# == 0 ]; then
-            if [[ ! -n "$LAST_VERSION_SCRIPT" ]]; then
-                logmsg "${ICO_MAP[BAD]} ${color_red}Failed to fetch script version, please try it later${style_plain}"
-                return
-            fi
-            logmsg "${ICO_MAP[GOOD]} Got script latest version: ${LAST_VERSION_SCRIPT}, beginning the installation..."
-            download_proc $1
-            if [[ $? -ne 0 ]]; then
-                logmsg "${ICO_MAP[BAD]} ${color_red}Downloading script failed${style_plain}"
-                return
-            fi
-        else
-            LAST_VERSION_SCRIPT=$2
-            logmsg "${ICO_MAP[WORK]} Beginning the install script ${color_magenta}$LAST_VERSION_SCRIPT${style_plain}"
-            download_proc $1
-            if [[ $? -ne 0 ]]; then
-                logmsg "${ICO_MAP[BAD]} ${color_red}download script $LAST_VERSION_SCRIPT failed,please check the version exists: ${url}${style_plain}"
-                return
-            fi
-        fi
-        tar zxvf $SHELL_SHORT_NAME-"$1".tar.gz
-        mv -f -- $DIR_TMP/$SHELL_SHORT_NAME-keenetic-${LAST_VERSION_SCRIPT}/$SHELL_FULL_NAME $DIR_PROJECT_SHELL_SCRIPTS
-        rm -rf $DIR_TMP/$SHELL_SHORT_NAME-keenetic-${LAST_VERSION_SCRIPT}
-    else
-        logmsg "${ICO_MAP[BAD]} ${color_red}Unknown installation type: $1${style_plain}"
-        return
-    fi
-    rm $SHELL_SHORT_NAME-"$1".tar.gz -f
-    permissions
-    logmsg "${ICO_MAP[GOOD]} ${style_reverse}$1 version ${LAST_VERSION_PANEL} installed successfully!${style_plain}"
-    logmsg "${style_reverse}To access the script, type: $SHELL_SHORT_NAME${style_plain}"
-    it_was_updated=1 && mkdir -p "$DIR_PROJECT/new"
-    if [[ -z $3 ]]; then
-        before_show_main_menu $DIR_PROJECT_SHELL_SCRIPTS
-    fi
+    logmsg "${ICO_MAP[ERR]} Legacy installation is disabled."
+    logmsg "Use install.sh or update.sh from:"
+    logmsg "https://github.com/larmaxval-cpu/3x-ui-keenetic-arm64"
+    return 1
 }
 
 custom() {
-    if [[ -z "$2" ]]; then
-        confirm_options "Enter the $1 version (like 0.0.1)" "" "panel_version_$1"  $color_cyan
-    else
-        map_confirm["panel_version_$1"]=$2
-    fi
-    if [ -z "${map_confirm[panel_version_$1]}" ]; then
-        echo "Panel version cannot be empty!"
-		return 1
-    fi
-	install $1 "${map_confirm[panel_version_$1]}" "$3"
+    install
 }
 
-install_custom_PANEL(){
-    custom $NAME_APP "" 1
+install_custom_PANEL() {
+    install
 }
 
-install_custom_script(){
-    custom script "" 1
+install_custom_script() {
+    install
 }
 
-install_custom(){
-    menu_choice menu_install_custom "$1"
-    safe_call_function "$schoice"
-    if [[ -n $it_was_updated ]]; then
-        before_show_main_menu $DIR_PROJECT_SHELL_SCRIPTS
-    fi
+install_custom() {
+    install
 }
 
 uninstall() {
-    if [[ ! -f $DIR_PROJECT/$NAME_APP ]]; then
-    logmsg "${color_red}The panel is not installed!${style_plain}"
-	else
-		confirm_options "Are you sure you want to uninstall the panel" "n" "" "$color_red"
-		if [[ $? == 0 ]]; then
-            if [[ -d $DIR_PROJECT ]]; then
-            logmsg "${color_yellow}Uninstalling... ${style_plain}"
-            stop && disable
-            rm -rf "$DIR_AUTO_START/$PRIORITY$SHELL_SHORT_NAME"
-            rm -rf $DIR_INSTALL_LNK
-            rm -rf $DIR_PROJECT
-            logmsg "${color_yellow}Uninstalled Successfully${style_plain}"
-            logmsg "${color_yellow}Log was saved to $DIR_LOGFILE!${style_plain}"
-            logmsg "${color_yellow}For deletion:${style_plain} ${color_magenta}rm -rf $DIR_LOGFILE${style_plain}"
-			echo "$SHELL_SHORT_NAME was" && kill -9 $$
-			else
-                logmsg "${color_red}The panel is not installed! ${style_plain}"
-			fi
-		fi
-	fi
+    if [[ ! -f "$DIR_PROJECT/$NAME_APP" ]]; then
+        logmsg "${ICO_MAP[ERR]} Panel is not installed"
+        return 1
+    fi
+
+    logmsg "${ICO_MAP[WAR]} This removes the panel and its local database."
+    logmsg "Create and verify an external backup before continuing."
+
+    confirm_options "Permanently uninstall the panel and delete its data?" "n"
+
+    if [[ $? != 0 ]]; then
+        logmsg "${ICO_MAP[INF]} Uninstallation cancelled"
+        return 0
+    fi
+
+    if ! stop; then
+        logmsg "${ICO_MAP[ERR]} Cannot stop panel. Uninstallation cancelled."
+        return 1
+    fi
+
+    if check_panel ||
+       pidof xray-linux-arm64 >/dev/null 2>&1
+    then
+        logmsg "${ICO_MAP[ERR]} Processes still running. Uninstallation cancelled."
+        return 1
+    fi
+
+    if [[ "$DIR_PROJECT" != "/opt/etc/x-ui" ||
+          -L "$DIR_PROJECT" ]]; then
+        logmsg "${ICO_MAP[ERR]} Unexpected installation path"
+        return 1
+    fi
+
+    rm -f "$DIR_AUTO_START/$PRIORITY$SHELL_SHORT_NAME" ||
+        return 1
+
+    rm -f "$DIR_INSTALL_LNK" || return 1
+
+    rm -rf "$DIR_PROJECT" || return 1
+
+    logmsg "${ICO_MAP[INF]} Panel uninstalled"
+    exit 0
 }
 # END INSTALLATION ------------------------------------------------------------
 # START PANEL COMMANDS ---------------------------------------------------------
@@ -650,9 +506,37 @@ reset_panel() {
 }
 
 restart() {
-    $SHELL_SHORT_NAME stop 1 && sleep 1 && $SHELL_SHORT_NAME start 1 && sleep 1
-    check_status; local status=$?
-    [[ $status == 0 ]] && logmsg "${color_green}${ICO_MAP[INF]} $SHELL_SHORT_NAME Restarted successfully${style_plain}" || logmsg "${color_red}${ICO_MAP[ERR]}Failed to restart $SHELL_SHORT_NAME, Probably because it takes longer than two seconds to start, Please check the log information later${style_plain}"
+    local i pids
+
+    stop || return 1
+
+    for ((i=0; i<15; i++)); do
+        if ! pidof xray-linux-arm64 >/dev/null 2>&1; then
+            start
+            return $?
+        fi
+
+        sleep 1
+    done
+
+    pids=$(pidof xray-linux-arm64)
+
+    if [[ -n "$pids" ]]; then
+        logmsg "${ICO_MAP[WAR]} Stopping remaining Xray: $pids"
+        kill -TERM $pids 2>/dev/null || true
+    fi
+
+    for ((i=0; i<30; i++)); do
+        if ! pidof xray-linux-arm64 >/dev/null 2>&1; then
+            start
+            return $?
+        fi
+
+        sleep 1
+    done
+
+    logmsg "${ICO_MAP[ERR]} Xray still running. Restart cancelled."
+    return 1
 }
 
 ssl_check(){
@@ -752,67 +636,79 @@ view_panel() {
 }
 
 start() {
-    check_status; local status=$?
-    if [[ $status == 0 ]]; then
-        echo ""
-        logmsg "${color_green}${ICO_MAP[INF]} $SHELL_SHORT_NAME is running, no need to start again!${style_plain}"
-    else
-        tmpfile=$(mktemp)
-        "$DIR_PROJECT/$NAME_APP" run >"$tmpfile" 2>&1 & disown
-        output=$(cat "$tmpfile")
-        echo "$output" >> "$DIR_LOGFILE"
-        rm -f "$tmpfile"
-        logmsg "${ICO_MAP[WORK]} loading..."
-        sleep 1
-        if ! check_panel; then
-            logmsg "${ICO_MAP[BAD]} Error: $SHELL_SHORT_NAME failed to start"
-        fi
-        sleep 2
-        check_status; local status2=$?
-        [[ $status2 == 0 ]] && logmsg "${color_green}${ICO_MAP[INF]} $SHELL_SHORT_NAME started successfully${style_plain}" || logmsg "${color_red}${ICO_MAP[ERR]} failed to start $SHELL_SHORT_NAME, probably because it takes longer than two seconds to start, please check the log information later${style_plain}"
+    local rc i pid
+
+    check_status
+    rc=$?
+
+    case "$rc" in
+        0)
+            logmsg "${ICO_MAP[INF]} $SHELL_SHORT_NAME already running"
+            return 0
+            ;;
+        2)
+            logmsg "${ICO_MAP[ERR]} $SHELL_SHORT_NAME not installed"
+            return 2
+            ;;
+    esac
+
+    if pidof xray-linux-arm64 >/dev/null 2>&1; then
+        logmsg "${ICO_MAP[ERR]} Previous Xray process still running"
+        return 1
     fi
+
+    "$DIR_PROJECT/$NAME_APP" run \
+        >>"$DIR_LOGFILE" 2>&1 </dev/null &
+
+    pid=$!
+    disown "$pid" 2>/dev/null || true
+
+    logmsg "${ICO_MAP[WORK]} loading..."
+
+    for ((i=0; i<30; i++)); do
+        if check_panel && kill -0 "$pid" 2>/dev/null; then
+            sleep 2
+
+            if check_panel && kill -0 "$pid" 2>/dev/null; then
+                logmsg "${ICO_MAP[INF]} $SHELL_SHORT_NAME started successfully"
+                return 0
+            fi
+        fi
+
+        if ! kill -0 "$pid" 2>/dev/null; then
+            break
+        fi
+
+        sleep 1
+    done
+
+    logmsg "${ICO_MAP[ERR]} Failed to start $SHELL_SHORT_NAME"
+    return 1
 }
 
 stop() {
-    check_status
-    if [[ $? == 1 ]]; then
+    local pids i
+
+    pids=$(pidof "$NAME_APP")
+
+    if [[ -z "$pids" ]]; then
         logmsg "${ICO_MAP[INF]} $SHELL_SHORT_NAME already stopped"
         return 0
     fi
 
-    local pids
-    pids=$(pidof "$NAME_APP")
+    kill -TERM $pids 2>/dev/null || true
 
-    if [[ -z "$pids" ]]; then
-        logmsg "${ICO_MAP[ERR]} Cannot determine $NAME_APP PID"
-        return 1
-    fi
-
-    logmsg "${ICO_MAP[INF]} Stopping $SHELL_SHORT_NAME (PID: $pids)"
-
-    kill -TERM $pids 2>/dev/null
-
-    local i
-    for ((i=0; i<5; i++)); do
-        sleep 1
+    for ((i=0; i<30; i++)); do
         if ! check_panel; then
-            logmsg "${ICO_MAP[INF]} $SHELL_SHORT_NAME stopped successfully"
+            logmsg "${ICO_MAP[GOOD]} $SHELL_SHORT_NAME stopped"
             return 0
         fi
+
+        sleep 1
     done
 
-    logmsg "${ICO_MAP[ERR]} Graceful stop timed out, sending SIGKILL"
-    pids=$(pidof "$NAME_APP")
-    [[ -n "$pids" ]] && kill -KILL $pids 2>/dev/null
-
-    sleep 1
-    if check_panel; then
-        logmsg "${ICO_MAP[ERR]} Failed to stop $SHELL_SHORT_NAME"
-        return 1
-    fi
-
-    logmsg "${ICO_MAP[INF]} $SHELL_SHORT_NAME stopped successfully"
-    return 0
+    logmsg "${ICO_MAP[ERR]} Graceful stop timed out"
+    return 1
 }
 
 is_enabled() {
@@ -824,11 +720,24 @@ check() {
 }
 
 status() {
-	if check_panel; then
-    logmsg "${ICO_MAP[GOOD]}  $SHELL_SHORT_NAME running"
-	else
-    logmsg "${ICO_MAP[GOOD]}  $SHELL_SHORT_NAME stopped"
-	fi
+    local rc
+
+    check_status
+    rc=$?
+
+    case "$rc" in
+        0)
+            logmsg "${ICO_MAP[GOOD]}  $SHELL_SHORT_NAME running"
+            ;;
+        1)
+            logmsg "${ICO_MAP[GOOD]}  $SHELL_SHORT_NAME stopped"
+            ;;
+        2)
+            logmsg "${ICO_MAP[ERR]}  $SHELL_SHORT_NAME not installed"
+            ;;
+    esac
+
+    return "$rc"
 }
 
 enable() {
@@ -893,15 +802,15 @@ log() {
 }
 
 check_status() {
-	if [[ ! -f "$DIR_PROJECT/$NAME_APP" ]]; then
-		return 2
-	fi
-	local temp=$( status | grep -o "running")
-	if [[ "${temp,,}" == "running" ]]; then
-		return 0
-	else
-		return 1
-	fi
+    if [[ ! -x "$DIR_PROJECT/$NAME_APP" ]]; then
+        return 2
+    fi
+
+    if check_panel; then
+        return 0
+    fi
+
+    return 1
 }
 
 check_enabled() {
@@ -1014,7 +923,7 @@ ssl() {
 }
 
 check_panel() {
-    pidof "$NAME_APP" > /dev/null 2>&1
+    pidof "$NAME_APP" >/dev/null 2>&1
 }
 
 is-enabled() {
@@ -1081,45 +990,11 @@ fi
 }
 
 declare -A ext_map_zip=( [gzip]=".gz" [bzip2]=".bz2" [xz]=".xz" [zstd]=".zst" [cp]="" )
-backup(){
-    if [[ ! -d "$DIR_PROJECT/backup/db" ]]; then
-        mkdir -p "$DIR_PROJECT/backup/db"
-    fi
-    now=$(date +"%Y_%m_%d_%H_%M_%S")
-    filename="backup_$now.db"
-    menu_choice menu_archive "$1" "Choose compression method" "no_compression"
-    if ! command -v $schoice >/dev/null 2>&1; then
-        confirm_options "Compression tool '$schoice' is not installed. Please install it" "y" "" $color_red
-            if [[ $? == 0 ]]; then
-                logmsg "Installing compression tool: $schoice"
-                opkg update && opkg install "$schoice"
-            else
-                logmsg "Operation cancelled. Backup not created."
-                return 1
-            fi
-    fi
-    case ${schoice=$?,,} in
-        cp)
-            safe_call_command "$schoice" "$DB" "$DIR_PROJECT/backup/db/$filename${ext_map_zip[$schoice]}"
-            ;;
-        *)
-            if [[ -n ${ext_map_zip[$schoice]} ]]; then
-                safe_call_command "$schoice" "${ext_map_zip[$schoice]:+"-c"}" "$DB" > "$DIR_PROJECT/backup/db/$filename${ext_map_zip[$schoice]}"
-            else
-                logmsg "${color_red}${ICO_MAP[ERR]} Unsupported compression method${style_plain}"
-                return 1
-            fi
-            ;;
-    esac
-    local tmpfile=$(ls -1 $DIR_PROJECT/backup/db/$filename* 2>/dev/null)
-    if [[ -n $tmpfile ]]; then
-        logmsg "${color_green}${ICO_MAP[INF]} Backup created without $schoice: $DIR_PROJECT/backup/db/$filename${style_plain}"
-    else
-        logmsg "${color_red}${ICO_MAP[ERR]} Failed to create backup!${style_plain}"
-    fi
-    echo -e "" && logmsg "Available backups:" && echo -e ""
-    ls -1 "$DIR_PROJECT/backup/db/"
-    echo -e ""
+backup() {
+    logmsg "${ICO_MAP[WAR]} Legacy database backup is disabled."
+    logmsg "Use the panel backup feature or SQLite online backup."
+    logmsg "The dedicated updater creates verified SQLite backups."
+    return 1
 }
 
 delete_old_backups(){
@@ -1142,50 +1017,11 @@ delete_old_backups(){
 }
          
 declare -A ext_map_unzip=( [gz]="gzip" [bz2]="bzip2" [xz]="xz" [zst]="zstd" [db]="cp" )
-restore(){
-    is_files=("$DIR_PROJECT/backup/db"/*)
-    is_files=( "${is_files[@]}" )
-    if [[ ! -e "${is_files[0]}" ]]; then
-        logmsg "No backup files found."
-    else
-        files=$(ls $DIR_PROJECT/backup/db/)
-        menu_choice "$files" "" "Choose which backup to restore" "" "skip"
-        selected_file="$schoice"
-        fullpath="$DIR_PROJECT/backup/db/$selected_file"
-        if [[ -f "$fullpath" ]]; then
-            confirm_options "Are you sure you want to restore from $selected_file... this will overwrite current data." "y"
-            if [[ $? == 0 ]]; then
-                logmsg "${color_yellow}${ICO_MAP[WAR]} Deleting old database file: $DB${style_plain}"
-                rm -rf $DB
-                ext=${selected_file##*.}
-                case ${ext=$?,,} in
-                    db)
-                        safe_call_command "${ext_map_unzip[$ext]}" "$fullpath" "$DB"
-                        ;;
-                    *)
-                        if [[ -n ${ext_map_unzip[$ext]} ]]; then
-                            safe_call_command "${ext_map_unzip[$ext]}" -dc "$fullpath" > "$DB"
-                        else
-                            logmsg "${color_red}${ICO_MAP[ERR]} Unsupported backup file extension${style_plain}"
-                            return 1
-                        fi
-                        ;;
-                esac
-                if [[ -f "$DB" ]]; then
-                    logmsg "${color_green}${ICO_MAP[INF]} Database restored from $selected_file successfully. Ext: $ext${style_plain}"
-                    vacuum && integrity_check 
-					confirm_restart
-                    logmsg "${color_green}${ICO_MAP[INF]} Restore completed: $DB. Please verify the panel functionality.${style_plain}"
-                else
-                    logmsg "${color_red}${ICO_MAP[ERR]} Failed to restore database from $selected_file.${style_plain}"
-                fi
-            else
-                logmsg "Restore cancelled."
-            fi
-        else
-            logmsg "${color_red}${ICO_MAP[ERR]} Backup file $selected_file not found! Ext: $ext${style_plain}"
-        fi
-    fi
+restore() {
+    logmsg "${ICO_MAP[WAR]} Legacy database restore is disabled."
+    logmsg "Do not replace a database while the panel is running."
+    logmsg "Use a verified backup and a safe recovery procedure."
+    return 1
 }
 
 backup_management(){
@@ -1251,76 +1087,9 @@ delete_all_json(){
 }
 
 restore_db_from_json() {
-    local count
-    count=$(ls -1 "$DIR_DB_IN_JSON"/*.json 2>/dev/null | wc -l)
-    if [[ ! $count -ge 7 ]]; then
-        logmsg "${ICO_MAP[BAD]} Not enough config json files found in $DIR_DB_IN_JSON/ (found: $count, required >= 7). Restore aborted."
-    else
-    confirm_options "Do you want to restore config from backup json files" "y"
-        if [[ $? == 0 ]]; then
-            $0 stop
-            quote_or_null() {
-                local v="$1"
-                    if [ "$v" = "null" ]; then
-                        printf "NULL"
-                    elif [ -z "$v" ]; then
-                        printf "''"
-                    else
-                        v="${v//\'/\'\'}"
-                        printf "'%s'" "$v"
-                    fi
-            }
-        [ ! -d "$DIR_DB_IN_JSON" ] && { logmsg "${ICO_MAP[BAD]} Directory $DIR_DB_IN_JSON not found"; return 1; }
-        logmsg "${ICO_MAP[WORK]} Restoring from $DIR_DB_IN_JSON..."
-            ERR=0
-            sqlite3 "$DB" "BEGIN;" || ERR=1
-            for f in "$DIR_DB_IN_JSON"/*.json; do
-                [ -e "$f" ] || continue
-                base=$(basename "$f")
-                tbl="${base%.json}"
-                case "$base" in
-                    stats.json|changes.json)
-                        logmsg "${ICO_MAP[WORK]} Skipping $base (excluded)"
-                        continue
-                        ;;
-                esac
-        logmsg "${ICO_MAP[WORK]} Processing table $tbl..."
-        mapfile -t cols < <(sqlite3 -separator '|' "$DB" "PRAGMA table_info(\"$tbl\");" | awk -F'|' '{print $2":"$3}')
-                jq -c '.[]' "$f" | while read -r row; do
-                    fields=()
-                    values=()
-                    for col in "${cols[@]}"; do
-                        cname="${col%%:*}"
-                        ctype=$(echo "${col#*:}" | tr '[:lower:]' '[:upper:]')
-                        rawval=$(echo "$row" | jq -r --arg k "$cname" '.[$k] // empty')
-                        if [ "$ctype" = "BLOB" ]; then
-                            if [ "$rawval" = "null" ]; then
-                                values+=(NULL)
-                            elif [ -z "$rawval" ]; then
-                                values+=("''")
-                            elif [[ "$rawval" =~ ^\{.*\}$ || "$rawval" =~ ^\[.*\]$ ]]; then
-                                 hex=$(printf '%s' "$rawval" | hexdump -v -e '/1 "%02x"')
-                                values+=("X'$hex'")
-                            elif echo "$rawval" | grep -qiE '^[0-9A-F]+$'; then
-                                values+=("X'$rawval'")
-                            else
-                                hex=$(printf '%s' "$rawval" | hexdump -v -e '/1 "%02x"')
-                                values+=("X'$hex'")
-                            fi
-                        else
-                            values+=("$(quote_or_null "$rawval")")
-                        fi
-                        fields+=("\"$cname\"")
-                    done
-                    printf "INSERT OR REPLACE INTO \"%s\" (%s) VALUES (%s);\n" \
-                        "$tbl" "$(IFS=,; echo "${fields[*]}")" "$(IFS=,; echo "${values[*]}")"
-                done | sqlite3 "$DB" || ERR=1
-            [ $ERR -eq 0 ] && logmsg "${ICO_MAP[GOOD]} $tbl restored" || logmsg "${ICO_MAP[BAD]} Restore error for $tbl"
-            done
-            $0 start
-            vacuum && integrity_check
-        fi
-    fi
+    logmsg "${ICO_MAP[WAR]} Legacy JSON database restore is disabled."
+    logmsg "Database contents have not been changed."
+    return 1
 }
 
 save_db_to_json() {
@@ -1395,8 +1164,21 @@ JQ
     logmsg "${ICO_MAP[WORK]} Build complete. Exported: $exported, skipped: $skipped"
 }
 
-permissions(){
-	chmod -R 755 $DIR_PROJECT
+permissions() {
+    local file
+
+    for file in \
+        "$DIR_PROJECT/$NAME_APP" \
+        "$DIR_PROJECT_SHELL_SCRIPTS" \
+        "$DIR_PROJECT/bin/xray-linux-arm64" \
+        "$DIR_PROJECT/bin/mtg-linux-arm64"
+    do
+        if [[ -f "$file" && ! -L "$file" ]]; then
+            chmod 755 "$file" || return 1
+        fi
+    done
+
+    return 0
 }
 
 check_all_ruls(){
@@ -1440,20 +1222,19 @@ if [[ $? != 2 || $1 == 1 ]]; then
 fi
 }
 
-version_panel(){
-    if [[ -f "$DIR_CACHE/$NAME_APP/version_$NAME_APP" && -z $no_cache_needed ]]; then
-        source "$DIR_CACHE/$NAME_APP/version_$NAME_APP"
-    else
-        CURRENT_VERSION_ALL=$($DIR_PROJECT/$NAME_APP -v)
-        CURRENT_VERSION_PANEL=$(echo "$CURRENT_VERSION_ALL")
-        if [[ -z $no_cache_needed ]]; then
-            if [[ ! -d "$DIR_CACHE/$NAME_APP/" ]]; then
-                mkdir -p "$DIR_CACHE/$NAME_APP/"
-            fi
-            echo -e "CURRENT_VERSION_ALL=\"$CURRENT_VERSION_ALL\"" >> "$DIR_CACHE/$NAME_APP/version_$NAME_APP"
-            echo -e "CURRENT_VERSION_PANEL=\"$CURRENT_VERSION_PANEL\"" >> "$DIR_CACHE/$NAME_APP/version_$NAME_APP"
-        fi
+version_panel() {
+    local version
+
+    if [[ ! -x "$DIR_PROJECT/$NAME_APP" ]]; then
+        return 1
     fi
+
+    version=$("$DIR_PROJECT/$NAME_APP" -v) || return 1
+
+    CURRENT_VERSION_ALL="$version"
+    CURRENT_VERSION_PANEL="$version"
+
+    return 0
 }
 # END PANEL COMMANDS ---------------------------------------------------------
 # START MENU ------------------------------------------------------------
@@ -1485,58 +1266,26 @@ speedtest() {
 }
 
 update_geo() {
-
-    menu_choice menu_update_geo_list "$1" "Choose certificate type:"
-    
-    cd "$DIR_PROJECT/bin/" || return
-	if [[ -n $schoice ]]; then
-		stop
-	fi
-    case ${schoice=$?,,} in
-    loyalsoldier)
-        rm -f geoip.dat geosite.dat
-        wget -N https://github.com/Loyalsoldier/v2ray-rules-dat/releases/latest/download/geoip.dat
-        wget -N https://github.com/Loyalsoldier/v2ray-rules-dat/releases/latest/download/geosite.dat
-        echo -e "${green}Loyalsoldier datasets have been updated successfully!${plain}"
-        ;;
-    chocolate4u)
-        rm -f geoip_IR.dat geosite_IR.dat
-        wget -O geoip_IR.dat -N https://github.com/chocolate4u/Iran-v2ray-rules/releases/latest/download/geoip.dat
-        wget -O geosite_IR.dat -N https://github.com/chocolate4u/Iran-v2ray-rules/releases/latest/download/geosite.dat
-        echo -e "${green}chocolate4u datasets have been updated successfully!${plain}"
-        ;;
-    runetfreedom)
-        rm -f geoip_RU.dat geosite_RU.dat
-        wget -O geoip_RU.dat -N https://github.com/runetfreedom/russia-v2ray-rules-dat/releases/latest/download/geoip.dat
-        wget -O geosite_RU.dat -N https://github.com/runetfreedom/russia-v2ray-rules-dat/releases/latest/download/geosite.dat
-        echo -e "${green}runetfreedom datasets have been updated successfully!${plain}"
-        ;;
-    esac
-	if [[ -n $schoice ]]; then
-		confirm_restart
-	fi
+    logmsg "${ICO_MAP[WAR]} Automatic geodata replacement is disabled."
+    logmsg "Existing geodata files have not been changed."
+    return 1
 }
 
-repair(){
-    confirm_options "Do you really want to repair $SHELL_SHORT_NAME installation?" "n"
-    if [[ $? == 0 ]]; then
-		logmsg "${ICO_MAP[WORK]} Repairing $SHELL_SHORT_NAME installation..."
-        permissions && check_all_ruls 1 && migration && vacuum && integrity_check
-		logmsg "${ICO_MAP[INF]} Repairing completed."
-		confirm_restart
-    fi
+repair() {
+    logmsg "${ICO_MAP[WAR]} Automatic repair is disabled."
+    logmsg "Create a backup and follow the project documentation."
+    logmsg "https://github.com/larmaxval-cpu/3x-ui-keenetic-arm64"
+    return 1
 }
 
 menu_exit="${color_magenta}Exit${style_plain}
 [br]
 "
 menu_install="
-Install $SHELL_SHORT_NAME ${color_green}(latest version recommended:$RECCOMMENDED_VERSION)${style_plain}
-Custom $SHELL_SHORT_NAME version Install ${color_yellow}(Not recommended)${style_plain}
+Install $SHELL_SHORT_NAME (see project release instructions)
 "
 menu_extra="Update Check
 Uninstall $SHELL_SHORT_NAME Panel
-Install_Custom $NAME_APP/script version  ${color_yellow}(Not recommended)${style_plain}
 [br]
 Settings Management
 Log Check $SHELL_SHORT_NAME
@@ -1690,31 +1439,38 @@ if [[ "$DIR_NOTREAL_CUR" == "$DIR_AUTO_START" ]]; then
     logmsg "Auto start script: $ACTION by $CALLER" nolog
         case $ACTION in
             start)
-                $ACTION
+                start
                 ;;
             stop|kill)
-                status && stop
+                stop
                 ;;
             restart)
-                $ACTION
+                restart
                 ;;
             check|status)
                 status
                 ;;
             *)
-                echo -e "  Commands: ${color_green}start${style_plain} | ${color_red}stop${style_plain} | ${color_yellow}restart${style_plain} | status"
+                echo "Commands: start | stop | restart | status"
+                false
                 ;;
         esac
+
+    service_rc=$?
+
     logmsg "Auto start script ended" nolog
-    exit 1
+
+    exit "$service_rc"
 else
     [[ $EUID -ne 0 ]] && logmsg "${color_red}Fatal error: ${style_plain} Please run this script with root privilege \n " && exit 1
     if [[ $# -gt 0 ]]; then
     COMMANDS_CALL=$1 && commands_arg=$2
         if check_status 2>/dev/null; [[ $? -eq 2 ]]; then
             show_main_menu "$COMMANDS_CALL" "$commands_arg"
+            exit $?
         elif check_status 2>/dev/null; [[ ! $? -eq 2 ]]; then
             check_install && safe_call_function "$@"
+            exit $?
         else
             logmsg "${color_red}${ICO_MAP[ERR]} First install the panel! ${style_plain}" && bye
         fi

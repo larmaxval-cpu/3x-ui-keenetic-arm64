@@ -1,6 +1,8 @@
+diff --git a/internal/web/service/server.go b/internal/web/service/server.go
+index 4b98ff9..7281d09 100644
 --- a/internal/web/service/server.go
 +++ b/internal/web/service/server.go
-@@ -741,7 +741,11 @@
+@@ -769,7 +769,11 @@ func (s *ServerService) GetStatus(lastStatus *Status) *Status {
  	}
  
  	// Disk stats

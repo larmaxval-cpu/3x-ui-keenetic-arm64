@@ -1,0 +1,28 @@
+Third-party component: Xray-core
+
+Project:
+https://github.com/XTLS/Xray-core
+
+Version: v26.12.22
+
+License: Mozilla Public License Version 2.0
+
+Original release:
+https://github.com/XTLS/Xray-core/releases/tag/v26.12.22
+
+Corresponding upstream source code:
+https://github.com/XTLS/Xray-core/tree/v26.12.22
+
+Source archive:
+https://github.com/XTLS/Xray-core/archive/refs/tags/v26.12.22.tar.gz
+
+Original binary archive:
+Xray-linux-arm64-v8a.zip
+
+The original executable named xray is redistributed
+without modification as xray-linux-arm64.
+
+SHA256 of redistributed executable:
+8c93d7893cbd54510232fa30c3e0a53282b1b531bc949f077976f86ee473bd42
+
+The original license text is included in LICENSE-Xray.txt.
